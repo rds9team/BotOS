@@ -97,3 +97,18 @@ def count_plugin_commands(data: dict[str, Any]) -> int:
     if not isinstance(commands, list):
         return 0
     return len(commands)
+
+
+def iter_command_names(data: dict[str, Any]) -> list[str]:
+    """Return slash command names declared in a plugin manifest."""
+    commands = data.get("commands", [])
+    if not isinstance(commands, list):
+        return []
+    names: list[str] = []
+    for cmd in commands:
+        if not isinstance(cmd, dict):
+            continue
+        name = str(cmd.get("name", "")).strip()
+        if name:
+            names.append(name)
+    return names

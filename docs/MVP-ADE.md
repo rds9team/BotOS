@@ -15,7 +15,22 @@ Content-Type: application/json
 {"guild_name": "My Server"}
 ```
 
-Core worker reads `guild_sync_requests` and syncs guild commands from DB.
+```http
+POST /api/guilds/{guild_id}/plugins/{plugin_id}/enable
+POST /api/guilds/{guild_id}/plugins/{plugin_id}/disable
+DELETE /api/guilds/{guild_id}/plugins/{plugin_id}
+POST /api/guilds/{guild_id}/sync
+```
+
+Core worker polls `guild_sync_requests`, loads enabled manifests from DB, runs `bot.tree.sync(guild=...)`. Failures use exponential backoff (max 8 attempts); optional `BOTOS_REDIS_URL` pub/sub wakes the worker immediately.
+
+```http
+POST /api/guilds/{guild_id}/plugins/custom
+```
+
+Body: `name`, `command_name`, `generated_code`, optional `workspace` (Blockly JSON placeholder).
+
+Public store: `GET /api/plugins/store` (no auth).
 
 ## Ping plugin (D)
 

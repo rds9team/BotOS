@@ -42,7 +42,23 @@ Bot を Discord に接続する。トークン未設定の場合は即終了し�
 make core
 ```
 
-## 拡張の入口（実装順の目安）
+## Web UI
+
+**軽量ダッシュボード**（`web/dashboard/`）は API と同じポートで配信される。
+
+```bash
+make api
+# http://localhost:8000/ — Discord OAuth → ギルド一覧 → Ping 導入
+```
+
+**Next.js コンソール**（本格的な管理 UI）:
+
+```bash
+make api   # 別ターミナル
+cd web && npm run dev
+# http://localhost:3000/ — NEXT_PUBLIC_API_URL で API に接続（next.config rewrites）
+# .env の BOTOS_FRONTEND_URL=http://localhost:3000 で OAuth コールバック
+```
 
 1. `api/botos_api/routes/guilds.py` — ギルド・プラグイン CRUD
 2. `core/botos_core/guild_sync.py` — `bot.tree.sync(guild=...)`

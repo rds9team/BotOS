@@ -1,8 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { Terminal, LogIn, ChevronDown } from "lucide-react";
+import { Terminal, LogIn, LogOut } from "lucide-react";
+import { useBotOSAuth } from "@/components/BotOSAuthProvider";
 
 export function Header() {
+  const { user, needsLogin, login, logout, loading } = useBotOSAuth();
+
   return (
     <header className="sticky top-0 z-40 w-full border-b border-neutral-200 dark:border-neutral-800/80 bg-white/80 dark:bg-[#090a0c]/80 backdrop-blur-md">
       <div className="flex h-14 items-center justify-between px-4 sm:px-6">
@@ -15,29 +20,34 @@ export function Header() {
               BotOS
             </span>
           </Link>
-
-          <span className="text-neutral-300 dark:text-neutral-700">/</span>
-
-          {/* サーバー選択モック */}
-          <button
-            type="button"
-            className="flex items-center gap-2 px-2.5 py-1 text-xs rounded-md bg-neutral-100 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700/60 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors"
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span className="font-medium">rds9 Dev Guild</span>
-            <ChevronDown className="w-3 h-3 text-neutral-400" />
-          </button>
         </div>
 
         <div className="flex items-center gap-2.5">
+          {user && !loading && (
+            <span className="hidden sm:inline text-xs text-neutral-500">{user.username}</span>
+          )}
           <ThemeToggle />
-          <Link
-            href="/api/auth/login"
-            className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md bg-[#5865f2] hover:bg-[#4752c4] text-white transition-colors active:scale-95 shadow-sm shadow-[#5865f2]/20"
-          >
-            <LogIn className="w-3.5 h-3.5" />
-            <span>Discord連携</span>
-          </Link>
+          {needsLogin ? (
+            <button
+              type="button"
+              onClick={() => login()}
+              className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md bg-[#5865f2] hover:bg-[#4752c4] text-white transition-colors"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Discord連携</span>
+            </button>
+          ) : (
+            !loading && (
+              <button
+                type="button"
+                onClick={logout}
+                className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-300"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>ログアウト</span>
+              </button>
+            )
+          )}
         </div>
       </div>
     </header>

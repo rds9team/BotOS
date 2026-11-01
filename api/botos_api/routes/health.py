@@ -7,7 +7,7 @@ import time
 from fastapi import APIRouter, Response
 from sqlalchemy import func, select
 
-from botos_api.db.models import Guild
+from botos_api.db.models import Guild, GuildSyncRequest
 from botos_api.db.session import get_engine
 
 router = APIRouter(tags=["health"])
@@ -49,6 +49,7 @@ async def stats(response: Response) -> dict[str, str | int | float]:
     for key, value in _no_cache_headers().items():
         response.headers[key] = value
     guilds_managed = 0
+    pending_sync = 0
     try:
         from sqlalchemy.exc import SQLAlchemyError
         from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -57,11 +58,16 @@ async def stats(response: Response) -> dict[str, str | int | float]:
         session_factory = async_sessionmaker(engine, expire_on_commit=False)
         async with session_factory() as session:
             guilds_managed = int(await session.scalar(select(func.count()).select_from(Guild)) or 0)
+            pending_sync = int(
+                await session.scalar(select(func.count()).select_from(GuildSyncRequest)) or 0
+            )
     except (OSError, SQLAlchemyError):
         guilds_managed = 0
+        pending_sync = 0
     return {
         "status": "ok",
         "service": "botos-api",
         "uptime_seconds": _uptime_seconds(),
         "guilds_managed": guilds_managed,
+        "pending_sync_requests": pending_sync,
     }

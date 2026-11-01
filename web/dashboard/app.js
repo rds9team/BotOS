@@ -42,7 +42,7 @@
     if (token) {
       localStorage.setItem(TOKEN_KEY, token);
       if (window.opener) {
-        window.opener.postMessage({ type: "botos_auth", token }, "*");
+        window.opener.postMessage({ type: "botos_auth", token }, location.origin);
       }
     }
     history.replaceState(null, "", location.pathname + location.search);
@@ -101,14 +101,16 @@
     if (!me.ok) throw new Error(`認証情報の取得に失敗しました (${me.status})`);
     state.user = await me.json();
 
-    const res = await api("/api/guilds");
+    const res = await api("/api/guilds/overview");
     if (!res.ok) throw new Error(`サーバー一覧の取得に失敗しました (${res.status})`);
     const payload = await res.json();
     state.guilds = Array.isArray(payload.guilds) ? payload.guilds : [];
-
-    await Promise.all(state.guilds.map(async (g) => {
-      state.pluginsByGuild.set(g.id, await fetchGuildPlugins(g.id, g.name));
-    }));
+    const byGuild = payload.plugins_by_guild && typeof payload.plugins_by_guild === "object"
+      ? payload.plugins_by_guild
+      : {};
+    for (const guild of state.guilds) {
+      state.pluginsByGuild.set(guild.id, Array.isArray(byGuild[guild.id]) ? byGuild[guild.id] : []);
+    }
     return {};
   }
 
@@ -124,6 +126,20 @@
     }
   }
 
+  async function refreshOverview() {
+    const res = await api("/api/guilds/overview");
+    if (!res.ok) throw new Error(`overview failed (${res.status})`);
+    const payload = await res.json();
+    state.guilds = Array.isArray(payload.guilds) ? payload.guilds : [];
+    const byGuild = payload.plugins_by_guild && typeof payload.plugins_by_guild === "object"
+      ? payload.plugins_by_guild
+      : {};
+    state.pluginsByGuild.clear();
+    for (const guild of state.guilds) {
+      state.pluginsByGuild.set(guild.id, Array.isArray(byGuild[guild.id]) ? byGuild[guild.id] : []);
+    }
+  }
+
   async function installDefaultPlugin(guild) {
     const res = await api(
       `/api/guilds/${encodeURIComponent(guild.id)}/plugins/botos.standard.ping`,
@@ -133,7 +149,7 @@
       const detail = await res.json().catch(() => ({}));
       throw new Error(detail.detail || `導入リクエストに失敗しました (${res.status})`);
     }
-    state.pluginsByGuild.set(guild.id, await fetchGuildPlugins(guild.id, guild.name));
+    await refreshOverview();
   }
 
   function renderTopbar() {
@@ -288,6 +304,39 @@
     return span;
   }
 
+  async function requestGuildSync(guildId) {
+    const res = await api(`/api/guilds/${encodeURIComponent(guildId)}/sync`, { method: "POST" });
+    if (!res.ok) {
+      const detail = await res.json().catch(() => ({}));
+      throw new Error(detail.detail || `sync failed (${res.status})`);
+    }
+  }
+
+  async function setPluginEnabled(guild, pluginId, enabled) {
+    const action = enabled ? "enable" : "disable";
+    const res = await api(
+      `/api/guilds/${encodeURIComponent(guild.id)}/plugins/${encodeURIComponent(pluginId)}/${action}`,
+      { method: "POST" },
+    );
+    if (!res.ok) {
+      const detail = await res.json().catch(() => ({}));
+      throw new Error(detail.detail || `update failed (${res.status})`);
+    }
+    return fetchGuildPlugins(guild.id, guild.name);
+  }
+
+  async function removePlugin(guild, pluginId) {
+    const res = await api(
+      `/api/guilds/${encodeURIComponent(guild.id)}/plugins/${encodeURIComponent(pluginId)}`,
+      { method: "DELETE" },
+    );
+    if (!res.ok) {
+      const detail = await res.json().catch(() => ({}));
+      throw new Error(detail.detail || `remove failed (${res.status})`);
+    }
+    return fetchGuildPlugins(guild.id, guild.name);
+  }
+
   function openPluginDialog(guild, plugins) {
     el("plugin-dialog-title").textContent = `${guild.name} のプラグイン`;
     const list = el("plugin-list");
@@ -297,13 +346,62 @@
     }
     for (const p of plugins) {
       const item = document.createElement("li");
-      item.append(
-        Object.assign(document.createElement("span"), { textContent: p.name || p.plugin_id }),
-        Object.assign(document.createElement("span"), {
-          className: "p-state",
-          textContent: p.is_enabled ? "有効" : "無効",
-        }),
-      );
+      item.className = "plugin-row";
+      const label = Object.assign(document.createElement("span"), { textContent: p.name || p.plugin_id });
+      const actions = document.createElement("div");
+      actions.className = "plugin-row-actions";
+      const toggle = Object.assign(document.createElement("button"), {
+        className: "btn btn-ghost btn-small",
+        type: "button",
+        textContent: p.is_enabled ? "無効化" : "有効化",
+      });
+      toggle.addEventListener("click", async () => {
+        try {
+          setBusy(true);
+          const updated = await setPluginEnabled(guild, p.plugin_id, !p.is_enabled);
+          state.pluginsByGuild.set(guild.id, updated);
+          openPluginDialog(guild, updated);
+        } catch (e) {
+          showDashError(e.message);
+        } finally {
+          setBusy(false);
+        }
+      });
+      const remove = Object.assign(document.createElement("button"), {
+        className: "btn btn-ghost btn-small",
+        type: "button",
+        textContent: "削除",
+      });
+      remove.addEventListener("click", async () => {
+        try {
+          setBusy(true);
+          const updated = await removePlugin(guild, p.plugin_id);
+          state.pluginsByGuild.set(guild.id, updated);
+          openPluginDialog(guild, updated);
+          await render();
+        } catch (e) {
+          showDashError(e.message);
+        } finally {
+          setBusy(false);
+        }
+      });
+      const syncBtn = Object.assign(document.createElement("button"), {
+        className: "btn btn-ghost btn-small",
+        type: "button",
+        textContent: "Discord同期",
+      });
+      syncBtn.addEventListener("click", async () => {
+        try {
+          setBusy(true);
+          await requestGuildSync(guild.id);
+        } catch (e) {
+          showDashError(e.message);
+        } finally {
+          setBusy(false);
+        }
+      });
+      actions.append(toggle, remove, syncBtn);
+      item.append(label, actions);
       list.append(item);
     }
     el("plugin-dialog").showModal();

@@ -1,4 +1,4 @@
-.PHONY: help api core check test install
+.PHONY: help api core web check test install
 
 help:
 	@echo "BotOS dev targets:"
@@ -6,6 +6,7 @@ help:
 	@echo "  make api      - run FastAPI on :8000"
 	@echo "  make core     - run Discord core bot"
 	@echo "  make check    - ruff check core api tests"
+	@echo "  make web      - run Next.js console on :3000"
 	@echo "  make test     - pytest"
 
 install:
@@ -19,6 +20,10 @@ api:
 core:
 	@test -x .venv/bin/python || (echo "Run: make install" && exit 1)
 	PYTHONPATH=core:api .venv/bin/python -m botos_core.main
+
+web:
+	@test -d web/node_modules || (echo "Run: cd web && npm ci" && exit 1)
+	cd web && npm run dev
 
 check:
 	@test -x .venv/bin/ruff || (echo "Run: make install" && exit 1)

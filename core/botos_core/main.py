@@ -12,6 +12,7 @@ from botos_core.command_router import PluginCommandRouter
 from botos_core.config import load_settings
 from botos_core.event_dispatch import dispatch_member_join
 from botos_core.plugin_manager import PluginManager
+from botos_core.plugin_registry import get_standard_plugin_manager
 from botos_core.sandbox.runner import SandboxRunner
 from botos_core.sync_worker import guild_sync_worker
 
@@ -55,9 +56,10 @@ async def async_main() -> int:
         logger.error("DISCORD_BOT_TOKEN is not set. Copy .env.example to .env and configure it.")
         return 1
 
-    plugins = PluginManager()
+    plugins = get_standard_plugin_manager()
     try:
-        plugins.discover_standard_plugins()
+        if not plugins.list_ids():
+            plugins.discover_standard_plugins()
     except (ValueError, TypeError) as exc:
         logger.error("Failed to load plugins: %s", exc)
         return 1

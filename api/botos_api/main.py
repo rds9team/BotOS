@@ -15,7 +15,7 @@ from sqlalchemy.engine import make_url
 from botos_api.auth import router as auth_router
 from botos_api.db.models import Base
 from botos_api.db.session import dispose_engine, get_engine
-from botos_api.routes import guilds, health
+from botos_api.routes import guilds, health, plugins
 
 
 def _ensure_sqlite_parent_dir(database_url: str) -> None:
@@ -50,6 +50,9 @@ async def lifespan(app: FastAPI):
         await sync_standard_plugins_to_db(session)
 
     yield
+    from botos_api.services.redis_client import close_redis_client
+
+    await close_redis_client()
     await dispose_engine()
 
 
@@ -83,12 +86,13 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth_router)
     app.include_router(guilds.router)
+    app.include_router(plugins.router)
 
     from botos_api.repo_root import repo_root
 
-    web_dir = repo_root() / "web"
-    if web_dir.is_dir():
-        app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
+    dashboard_dir = repo_root() / "web" / "dashboard"
+    if dashboard_dir.is_dir():
+        app.mount("/", StaticFiles(directory=dashboard_dir, html=True), name="dashboard")
     return app
 
 

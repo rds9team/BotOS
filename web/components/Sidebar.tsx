@@ -7,6 +7,7 @@ import {
   Terminal,
   Puzzle,
   ShieldCheck,
+  Store,
   FileText,
   Sliders,
   HelpCircle,
@@ -18,8 +19,9 @@ const NAV_GROUPS = [
     title: "ワークスペース",
     items: [
       { href: "/", label: "概要", icon: LayoutDashboard },
-      { href: "/commands", label: "コマンド管理", icon: Terminal },
+      { href: "/commands/new", label: "コマンド管理", icon: Terminal },
       { href: "/plugins", label: "プラグイン", icon: Puzzle },
+      { href: "/store", label: "ストア", icon: Store },
     ],
   },
   {
