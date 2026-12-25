@@ -1,0 +1,20 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pipx run ruff check --isolated --select E9,F,B,PLE --ignore F401,F541,F811,F841,B007,B008,B904,B905 .
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: git ls-files '*.js' '*.mjs' | grep -vE '\.min\.|\.config\.m?js$' | xargs -rn1 node --check
+      - run: git ls-files '*.js' '*.mjs' | grep -vE '\.min\.|\.config\.m?js$' | xargs -r npx -y @biomejs/biome@2.6.12 lint --only=correctness/noConstAssign --only=correctness/noUnreachable --only=correctness/noSelfAssign --only=correctness/useIsNan --only=suspicious/noDuplicateObjectKeys --only=suspicious/noDuplicateCase --only=suspicious/noDuplicateElseIf
+      - run: pip install -r requirements-dev.txt
+      - run: PYTHONPATH=$PWD/core:$PWD/api python -m pytest tests
+      - run: npm ci && npm run build
+        working-directory: web
